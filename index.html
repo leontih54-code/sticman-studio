@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Стікмен Студія</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0e1020;color:#eef0ff;font:16px/1.45 system-ui,sans-serif;color-scheme:dark}
+main{max-width:1060px;margin:auto;padding:16px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr) 340px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+h1{color:#ffd23f;margin:4px 0}h2{font-size:18px;margin:20px 0 8px}
+textarea,input,select,button,.dl{font:inherit;color:inherit;background:#1a1e38;border:1px solid #343a66;border-radius:10px;padding:10px}
+textarea,input[type=text]{width:100%}
+button,.dl{cursor:pointer;margin:4px 2px;display:inline-block;text-decoration:none}
+.main{background:#ffd23f;color:#17140a;border:0;font-weight:700}
+.sc{border-left:4px solid #2ee6c5;background:#15182e;padding:10px;margin:8px 0;border-radius:8px}
+small{color:#a5a9d0}canvas,video{width:100%;border-radius:18px;background:#000}
+aside{position:sticky;top:8px;align-self:start}
+@media(max-width:760px){aside{position:static}}
+</style>
+</head>
+<body>
+<main>
+<section>
+<h1>Стікмен Студія</h1>
+<textarea id="plot" rows="4">Стікмен гуляє по острову і розповідає, як туди потрапив</textarea>
+<small>Вбудований сценарист працює за шаблоном, це не ШІ. Свій текст: 3 і більше рядків, кожен рядок стане сценою.</small>
+<p><input id="name" type="text" value="Макс" aria-label="Ім’я героя"></p>
+<label>Шарф <input id="color" type="color" value="#ff4d5e"></label>
+<select id="count"><option value="7">7 сцен</option><option value="5">5 сцен</option></select>
+<button class="main" id="gen">Створити сценарій</button>
+
+<details><summary>Унікальний сюжет через безкоштовний ШІ-чат</summary>
+<p><small>Скопіюйте запит, вставте в будь-який чат (ChatGPT, Gemini, Claude), а відповідь поверніть сюди. API-ключ не потрібен.</small></p>
+<button id="ask">Копіювати запит</button>
+<textarea id="json" rows="4" placeholder="Вставте JSON-відповідь"></textarea>
+<button id="apply">Застосувати</button>
+</details>
+
+<h2>Сцени та монтаж</h2><div id="list"></div>
+<h2>Озвучка</h2>
+<button id="speak">Прослухати голосом браузера</button>
+<p><small>Голос браузера не можна записати у відео. Щоб у ролику був звук, додайте свою аудіодоріжку (запис із диктофона або MP3 із будь-якого TTS). Тривалість сцен підлаштується під неї.</small></p>
+<input type="file" id="audio" accept="audio/*">
+<h2>Завантажити матеріали</h2>
+<button data-f="srt">Субтитри SRT</button><button data-f="voice">Текст озвучки</button><button data-f="prompts">Промпти</button><button data-f="csv">Монтажний лист</button><button data-f="json">Проєкт JSON</button>
+</section>
+<aside>
+<canvas id="out" width="720" height="1280"></canvas>
+<button id="play">Переглянути</button><button class="main" id="rec">Записати відео</button>
+<p id="status" role="status"></p><div id="result"></div>
+</aside>
+</main>
+<div id="err" role="alert" style="position:fixed;top:0;left:0;right:0;z-index:9;background:#c62838;padding:10px" hidden></div>
+<script>addEventListener('error',e=>{if(e.target.src?.includes('cdnjs'))return;const b=document.getElementById('err');b.hidden=false;b.textContent='Помилка: '+(e.message||'не завантажилася 3D-бібліотека, перевірте інтернет');},true);</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>')</script>
+<script>
+const $=id=>document.getElementById(id),T=THREE;
+const PLACES={island:['на острові','tropical island, turquoise sea, palms',0xefcf96,0x86d5ff],city:['у великому місті','stylized city street',0x777b88,0xa9c8ff],forest:['посеред густого лісу','dense pine forest',0x4d8a45,0xbfe8d0],space:['на чужій планеті','alien purple planet, starry sky',0x7a4a8f,0x0b0a24],field:['у незнайомому місці','green meadow with trees',0x78b84e,0x9edcff]};
+const ACT={walk:'walking toward the camera',wave:'waving hello',talk:'talking with hand gestures',jump:'jumping in alarm',sit:'sitting on the ground',point:'pointing at the viewer'};
+let scenes=[],audioBuf=null,start=0,playing=false,recorder=null;
+
+function generate(){
+  const text=$('plot').value.trim(),name=$('name').value.trim()||'Макс';
+  const place=/остр|пляж|мор/i.test(text)?'island':/міст/i.test(text)?'city':/ліс/i.test(text)?'forest':/косм|планет/i.test(text)?'space':'field';
+  const lines=text.split('\n').filter(x=>x.trim());
+  const S=(text,action,storm=false)=>({text,action,place,storm});
+  if(lines.length>2)scenes=lines.map((l,i)=>S(l.trim(),['wave','walk','talk','point'][i%4]));
+  else{
+    const sea=place==='island';
+    const all=[S(`Привіт! Я ${name}. Ви не повірите, як я тут опинився!`,'wave'),
+      S('Усе почалося зі звичайного ранку. Я нічого не підозрював.','walk'),
+      S(sea?'Я вирішив покататися на маленькому човні.':'Спочатку все йшло точно за планом.','talk'),
+      S(sea?'Раптом налетів шторм! Хвилі кидали човен, як іграшку.':'Але раптом сталося щось дуже дивне!','jump',true),
+      S(sea?'Я заплющив очі, а прокинувся вже на теплому піску.':`Мить, і я вже ${PLACES[place][0]}.`,'sit'),
+      S(sea?'Тепер досліджую острів. Тут пальми, кокоси й жодного вайфаю!':'Тепер я шукаю дорогу додому.','walk'),
+      S('Як думаєте, чи виберуся я звідси? Пишіть у коментарях!','point')];
+    scenes=$('count').value==='5'?[0,2,3,4,6].map(i=>all[i]):all;
+  }
+  show();
+}
+function timeline(){
+  const d=scenes.map(s=>Math.max(3,s.text.split(/\s+/).length*.45+.8));
+  const k=audioBuf?audioBuf.duration/d.reduce((a,b)=>a+b,0):1;
+  let t=0;return scenes.map((s,i)=>({...s,i,start:t,end:t+=d[i]*k}));
+}
+function cues(){return timeline().flatMap(s=>{const w=s.text.split(/\s+/),out=[],step=(s.end-s.start)/w.length;
+  for(let i=0;i<w.length;i+=4)out.push({a:s.start+i*step,b:s.start+Math.min(i+4,w.length)*step,text:w.slice(i,i+4).join(' ')});return out;});}
+const prompt=s=>`Vertical 9:16, cinematic 3D cartoon. SAME CHARACTER in every scene: glossy black stickman, round head, white oval eyes, thin limbs, ${$('color').value} scarf. Setting: ${PLACES[s.place][1]}${s.storm?', dramatic storm':''}. Action: ${ACT[s.action]}. Smooth camera, warm light, no text.`;
+const clock=t=>new Date(t*1000).toISOString().slice(11,23).replace('.',',');
+function show(){
+  $('list').innerHTML=timeline().map(s=>`<div class="sc"><b>Сцена ${s.i+1}</b> <small>${s.start.toFixed(1)}–${s.end.toFixed(1)} с, ${s.action}, ${s.place}, різкий перехід</small><textarea rows="2" data-i="${s.i}"></textarea><details><summary>Промпт</summary><small></small></details></div>`).join('');
+  timeline().forEach((s,i)=>{const c=$('list').children[i];c.querySelector('textarea').value=s.text;c.querySelector('details small').textContent=prompt(s);});
+}
+$('list').onchange=e=>{const i=e.target.dataset.i;if(i!=null){scenes[i].text=e.target.value.trim()||'…';show();}};
+
+// 3D
+const R=new T.WebGLRenderer({antialias:true});R.setSize(720,1280,false);R.shadowMap.enabled=true;
+const world=new T.Scene(),cam=new T.PerspectiveCamera(55,9/16,.1,300);
+world.add(new T.HemisphereLight(0xffffff,0x886644,.8));
+const sun=new T.DirectionalLight(0xffdca8,.7);sun.position.set(5,10,6);sun.castShadow=true;world.add(sun);
+const mat=c=>new T.MeshLambertMaterial({color:c});
+function add(par,geo,m,x=0,y=0,z=0){const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;par.add(o);return o;}
+const joint=(par,x,y)=>{const g=new T.Group();g.position.set(x,y,0);par.add(g);return g;};
+const groundM=mat(0),ground=add(world,new T.PlaneGeometry(400,400),groundM);ground.rotation.x=-Math.PI/2;ground.castShadow=false;ground.receiveShadow=true;
+const ink=new T.MeshStandardMaterial({color:0x08080a,roughness:.4}),white=mat(0xffffff),scarfM=mat(0xff4d5e);
+const ball=(p,r,y,m=ink)=>add(p,new T.SphereGeometry(r,20,16),m,0,y);
+const bone=(p,len,r)=>{add(p,new T.CylinderGeometry(r,r,len,12),ink,0,-len/2);ball(p,r,0);ball(p,r,-len);};
+const man=joint(world,0,1.15);
+bone(joint(man,0,.72),.72,.085);
+const head=joint(man,0,1.08);ball(head,.3,0);
+const eyes=[-.1,.1].map(x=>{const e=add(head,new T.SphereGeometry(.05,10,8),white,x,.05,.27);e.scale.y=1.5;return e;});
+const mouth=add(head,new T.SphereGeometry(.06,10,8),white,0,-.11,.27);
+add(man,new T.TorusGeometry(.13,.06,10,24),scarfM,0,.74).rotation.x=Math.PI/2;
+add(man,new T.BoxGeometry(.12,.42,.05),scarfM,.12,.54,.13);
+const legs=[-.1,.1].map(x=>{const h=joint(man,x,0);bone(h,.55,.075);const k=joint(h,0,-.55);bone(k,.55,.07);return[h,k];});
+const arms=[-1,1].map(s=>{const a=joint(man,s*.1,.64);bone(a,.43,.058);const e=joint(a,0,-.43);bone(e,.4,.052);return[a,e,s];});
+const boat=add(world,new T.CylinderGeometry(1.1,.7,.55,6),mat(0x8b4a22),0,.2);boat.scale.z=1.8;
+
+const sets={};
+for(const key in PLACES){
+  const g=new T.Group();world.add(g);sets[key]=g;
+  for(let i=0;i<28;i++){
+    const o=joint(g,(i%2?1:-1)*(5+(i*7%11)*.6),0);o.userData.z=(i*37%60)-40;
+    const h=2.5+(i*13%7)*.4;
+    if(key==='city')add(o,new T.BoxGeometry(2,h*2,2),mat([0xd9826b,0x6b8fd9,0xe0c36a][i%3]),(i%2?2:-2),h);
+    else if(key==='space')add(o,new T.DodecahedronGeometry(.4+(i%4)*.3),mat(0x9b6fb0),0,.3);
+    else{add(o,new T.CylinderGeometry(.13,.2,h,8),mat(0x8b5a2b),0,h/2);
+      if(key==='island')for(let j=0;j<6;j++){const l=add(o,new T.SphereGeometry(1,10,6),mat(0x23a04c),Math.cos(j*1.05)*.8,h,Math.sin(j*1.05)*.8);l.scale.set(1,.08,.3);l.rotation.y=-j*1.05;l.rotation.z=-.25;}
+      else add(o,new T.ConeGeometry(1,2.2,9),mat(0x2f7d43),0,h+.6);}
+  }
+  if(key==='island'){const sea=add(g,new T.PlaneGeometry(200,400),mat(0x13b8c4),-104,.02);sea.rotation.x=-Math.PI/2;g.children.forEach(o=>{if(o!==sea)o.position.x=Math.abs(o.position.x);});}
+  if(key==='space')for(let i=0;i<150;i++)add(g,new T.SphereGeometry(.12,4,4),white,(i*53%100)-50,8+i*29%30,-45-i%10);
+}
+
+const cv=$('out'),ctx=cv.getContext('2d');
+const CAMS=[[0,5,1.8],[.7,6.5,2.2],[-.7,6,1.5],[.2,8,3],[-.3,4.5,1.7]];
+function draw(t){
+  const list=timeline(),s=list.find(x=>t<x.end)||list[list.length-1];if(!s)return;
+  const l=t-s.start,a=s.action,sea=s.storm&&s.place==='island',w=t*4.2,walking=a==='walk';
+  world.background=new T.Color(s.storm?0x34425e:PLACES[s.place][3]);
+  groundM.color.setHex(sea?0x1b6f8f:PLACES[s.place][2]);
+  for(const k in sets)sets[k].visible=k===s.place&&!sea;
+  sets[s.place].children.forEach(o=>{if(o.userData.z!==undefined){const z=o.userData.z-(walking?l*1.4:0);o.position.z=((z+40)%60+60)%60-40;}});
+  boat.visible=sea;boat.rotation.z=Math.sin(t*3)*.2;scarfM.color.set($('color').value);
+  man.position.y=1.15;man.rotation.z=sea?boat.rotation.z:0;
+  legs.forEach(([h,k],i)=>{const q=w+i*Math.PI;h.rotation.x=walking?-.5*Math.sin(q):0;k.rotation.x=walking?Math.max(0,Math.cos(q)):0;});
+  arms.forEach(([u,e,side],i)=>{u.rotation.set(walking?.45*Math.sin(w+i*Math.PI):0,0,side*.22);e.rotation.set(-.2,0,0);});
+  if(a==='talk')arms.forEach(([u,e],i)=>{u.rotation.x=-.5;e.rotation.x=-1+Math.sin(t*5+i*2)*.4;});
+  if(a==='wave')arms[1][0].rotation.z=2.4+Math.sin(t*9)*.35;
+  if(a==='point'){arms[1][0].rotation.x=-1.45;arms[1][1].rotation.x=0;}
+  if(a==='jump'){man.position.y+=Math.abs(Math.sin(t*5))*.6;arms.forEach(([u,,side])=>u.rotation.z=side*2.4);}
+  if(a==='sit'){man.position.y=.12;legs.forEach(([h])=>h.rotation.x=-1.52);}
+  mouth.scale.y=.3+Math.abs(Math.sin(t*11))*.8;
+  head.rotation.z=Math.sin(t*2)*.08;eyes.forEach(e=>e.scale.y=t%3<.12?.2:1.5);
+  const [ang,r,h]=CAMS[s.i%5],c=ang+l*.04;
+  cam.position.set(Math.sin(c)*(r-l*.1),h,Math.cos(c)*(r-l*.1));cam.lookAt(0,1.2,0);
+  R.render(world,cam);ctx.drawImage(R.domElement,0,0,720,1280);
+  const cue=cues().find(q=>t>=q.a&&t<q.b);
+  if(cue){ctx.font='900 48px system-ui,sans-serif';ctx.textAlign='center';ctx.lineWidth=10;ctx.lineJoin='round';
+    const lines=[''];cue.text.split(' ').forEach(word=>{const n=(lines.at(-1)+' '+word).trim();if(ctx.measureText(n).width>620&&lines.at(-1))lines.push(word);else lines[lines.length-1]=n;});
+    lines.forEach((x,i)=>{ctx.strokeStyle='#000';ctx.strokeText(x,360,940+i*60);ctx.fillStyle='#ffe04a';ctx.fillText(x,360,940+i*60);});}
+}
+
+let audioCtx,source;
+function stop(){playing=false;if(source){source.onended=null;try{source.stop()}catch{}source=null;}if(recorder&&recorder.state!=='inactive')recorder.stop();recorder=null;}
+function play(record){
+  stop();if(!scenes.length)return;
+  let stream,type;
+  if(record){
+    if(!window.MediaRecorder||!cv.captureStream){$('status').textContent='Цей браузер не вміє записувати відео. Відкрийте сайт у Chrome.';return;}
+    stream=cv.captureStream(30);
+  }
+  if(audioBuf){audioCtx.resume();source=audioCtx.createBufferSource();source.buffer=audioBuf;source.connect(audioCtx.destination);
+    if(record){const d=audioCtx.createMediaStreamDestination();source.connect(d);stream.addTrack(d.stream.getAudioTracks()[0]);}}
+  if(record){
+    type=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
+    const chunks=[],rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:6e6});
+    rec.ondataavailable=e=>chunks.push(e.data);
+    rec.onstop=()=>{const blob=new Blob(chunks,{type:rec.mimeType}),url=URL.createObjectURL(blob),ext=rec.mimeType.includes('mp4')?'mp4':'webm';
+      $('result').innerHTML=`<video controls playsinline src="${url}"></video><a class="dl main" download="stickman.${ext}" href="${url}">Завантажити ${ext.toUpperCase()}</a>`;
+      $('status').textContent='Запис завершено. Перевірте ролик перед публікацією.';};
+    rec.start();recorder=rec;$('status').textContent='Йде запис. Не згортайте вкладку.';
+  }
+  source?.start();start=performance.now();playing=true;
+}
+function loop(){
+  if(playing){const t=(performance.now()-start)/1000,end=timeline().at(-1).end;
+    if(t>=end)stop();else draw(t);}
+  else draw(.5);
+  requestAnimationFrame(loop);
+}
+
+function save(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();}
+const FILES={
+  srt:()=>save('subtitles.srt',cues().map((q,i)=>`${i+1}\n${clock(q.a)} --> ${clock(q.b)}\n${q.text}\n`).join('\n')),
+  voice:()=>save('voiceover.txt',scenes.map(s=>s.text).join('\n\n')),
+  prompts:()=>save('prompts.txt',scenes.map((s,i)=>`Сцена ${i+1}\n${prompt(s)}`).join('\n\n')),
+  csv:()=>save('montage.csv','\ufeffсцена;початок;кінець;дія;локація;перехід;текст\n'+timeline().map(s=>[s.i+1,s.start.toFixed(2),s.end.toFixed(2),s.action,s.place,'cut',`"${s.text.replace(/"/g,'""')}"`].join(';')).join('\n')),
+  json:()=>save('project.json',JSON.stringify({scarf:$('color').value,scenes:timeline()},null,2))
+};
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=FILES[b.dataset.f]);
+$('gen').onclick=()=>{stop();generate();};
+$('play').onclick=()=>play(false);$('rec').onclick=()=>play(true);
+$('ask').onclick=()=>{const q=`Напиши сценарій вертикального мультфільму українською на 30–40 секунд про стікмена на ім’я ${$('name').value}. Сюжет: ${$('plot').value}. Поверни лише JSON-масив із 5–7 сцен: [{"text":"репліка до 14 слів","action":"walk|wave|talk|jump|sit|point","place":"island|city|forest|space|field","storm":false}]`;
+  navigator.clipboard.writeText(q).then(()=>$('status').textContent='Запит скопійовано.',()=>{$('json').value=q;$('status').textContent='Скопіюйте запит із поля вручну.';});};
+$('apply').onclick=()=>{try{const v=$('json').value,data=JSON.parse(v.slice(v.indexOf('['),v.lastIndexOf(']')+1));
+  if(!data.length)throw 0;stop();scenes=data.map(s=>({text:String(s.text||'…'),action:Object.hasOwn(ACT,s.action)?s.action:'talk',place:Object.hasOwn(PLACES,s.place)?s.place:'field',storm:!!s.storm}));show();$('status').textContent='Сценарій застосовано.';
+}catch{$('status').textContent='Не вдалося прочитати JSON. Вставте всю відповідь чату з квадратними дужками.';}};
+$('speak').onclick=()=>{speechSynthesis.cancel();const voice=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith('uk'));
+  if(!voice){$('status').textContent='Українського голосу не знайдено. Додайте його в налаштуваннях мовлення пристрою та перезапустіть браузер.';return;}
+  scenes.forEach(s=>{const u=new SpeechSynthesisUtterance(s.text);u.voice=voice;u.lang=voice.lang;speechSynthesis.speak(u);});};
+$('audio').onchange=async e=>{const f=e.target.files[0];if(!f)return;stop();
+  try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioBuf=await audioCtx.decodeAudioData(await f.arrayBuffer());show();$('status').textContent=`Аудіо додано: ${audioBuf.duration.toFixed(1)} с.`;}
+  catch{$('status').textContent='Цей аудіофайл не читається. Спробуйте MP3.';}};
+generate();loop();
+</script>
+</body>
+</html>
