@@ -2,124 +2,90 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Стікмен Студія</title>
+<title>Stickman Studio</title>
 <style>
+:root{--bg:#0b0d17;--card:#151829;--line:#2a2f4d;--acc:#ffd23f;--mut:#9ba1c6}
 *{box-sizing:border-box}
-body{margin:0;background:#0e1020;color:#eef0ff;font:16px/1.45 system-ui,sans-serif;color-scheme:dark}
-main{max-width:1060px;margin:auto;padding:16px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr) 340px}
-@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
-h1{color:#ffd23f;margin:4px 0}h2{font-size:18px;margin:20px 0 8px}
-textarea,input,select,button,.dl{font:inherit;color:inherit;background:#1a1e38;border:1px solid #343a66;border-radius:10px;padding:10px}
-textarea,input[type=text]{width:100%}
-button,.dl{cursor:pointer;margin:4px 2px;display:inline-block;text-decoration:none}
-.main{background:#ffd23f;color:#17140a;border:0;font-weight:700}
-.sc{border-left:4px solid #2ee6c5;background:#15182e;padding:10px;margin:8px 0;border-radius:8px}
-small{color:#a5a9d0}canvas,video{width:100%;border-radius:18px;background:#000}
-aside{position:sticky;top:8px;align-self:start}
-@media(max-width:760px){aside{position:static}}
+body{margin:0;background:var(--bg);color:#eef0ff;font:15px/1.5 system-ui,sans-serif;color-scheme:dark}
+header{display:flex;justify-content:space-between;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+header b{color:var(--acc)}
+#app{display:grid;grid-template-columns:190px minmax(0,1fr) 290px;gap:16px;padding:16px;max-width:1200px;margin:auto;align-items:start}
+nav{display:flex;flex-direction:column;gap:4px;position:sticky;top:8px}
+nav button{text-align:left;background:none;border-color:transparent}
+nav button.on{background:var(--card);border-color:var(--acc);color:var(--acc)}
+aside{position:sticky;top:8px;text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+input,textarea,select,button{font:inherit;font-size:16px;color:inherit;background:#0f1221;border:1px solid var(--line);border-radius:10px;padding:9px 12px;max-width:100%}
+input:not([type=checkbox],[type=color]),textarea,select{width:100%}
+button{cursor:pointer;background:#222744}
+button.main{background:var(--acc);color:#191503;font-weight:700;border:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+label,small{display:block;color:var(--mut);font-size:13px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace}
+canvas,video{width:100%;border-radius:18px;background:#000}
+section{display:none}section.on{display:block}
+h2{margin:0 0 12px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;max-width:92%;background:var(--acc);color:#111;padding:8px 16px;border-radius:14px;z-index:9}
+#toast:empty{display:none}
+@media(max-width:900px){#app{grid-template-columns:minmax(0,1fr);padding:10px}nav{flex-direction:row;overflow-x:auto;top:0;background:var(--bg);z-index:5;padding:6px 0}nav button{flex:none}aside{position:static;width:100%;max-width:300px;margin:auto}}
 </style>
 </head>
 <body>
+<header><b>STICKMAN STUDIO</b><small id="saved"></small></header>
+<div id="app">
+<nav></nav>
 <main>
-<section>
-<h1>Стікмен Студія</h1>
-<textarea id="plot" rows="4">Стікмен гуляє по острову і розповідає, як туди потрапив</textarea>
-<small>Вбудований сценарист працює за шаблоном, це не ШІ. Свій текст: 3 і більше рядків, кожен рядок стане сценою.</small>
-<p><input id="name" type="text" value="Макс" aria-label="Ім’я героя"></p>
-<label>Шарф <input id="color" type="color" value="#ff4d5e"></label>
-<select id="count"><option value="7">7 сцен</option><option value="5">5 сцен</option></select>
-<button class="main" id="gen">Створити сценарій</button>
-
-<details><summary>Унікальний сюжет через безкоштовний ШІ-чат</summary>
-<p><small>Скопіюйте запит, вставте в будь-який чат (ChatGPT, Gemini, Claude), а відповідь поверніть сюди. API-ключ не потрібен.</small></p>
-<button id="ask">Копіювати запит</button>
-<textarea id="json" rows="4" placeholder="Вставте JSON-відповідь"></textarea>
-<button id="apply">Застосувати</button>
-</details>
-
-<h2>Сцени та монтаж</h2><div id="list"></div>
-<h2>Озвучка</h2>
-<button id="speak">Прослухати голосом браузера</button>
-<p><small>Голос браузера не можна записати у відео. Щоб у ролику був звук, додайте свою аудіодоріжку (запис із диктофона або MP3 із будь-якого TTS). Тривалість сцен підлаштується під неї.</small></p>
-<input type="file" id="audio" accept="audio/*">
-<h2>Завантажити матеріали</h2>
-<button data-f="srt">Субтитри SRT</button><button data-f="voice">Текст озвучки</button><button data-f="prompts">Промпти</button><button data-f="csv">Монтажний лист</button><button data-f="json">Проєкт JSON</button>
-</section>
-<aside>
-<canvas id="out" width="720" height="1280"></canvas>
-<button id="play">Переглянути</button><button class="main" id="rec">Записати відео</button>
-<p id="status" role="status"></p><div id="result"></div>
-</aside>
+<section id="t0"><h2>Мої проєкти</h2><button class="main" data-a="create">Новий проєкт</button><div id="projects"></div></section>
+<section id="t1"><h2>Персонажі</h2><div class="card"><b>Постійний герой</b><p>Чорний гладкий 3D-стікмен: кругла чорна голова без обличчя, тонкі руки та ноги. Однаковий у всіх сценах.</p><label>Ім’я<input data-p="hero"></label><div class="row"><label><input type="checkbox" data-p="scarf"> Додати шарф (за бажанням)</label><input type="color" data-p="color" aria-label="Колір шарфа"></div></div></section>
+<section id="t2"><h2>Сценарій</h2><div class="card"><label>Назва проєкту<input data-p="title"></label><label>Ідея сюжету<textarea rows="4" data-p="plot"></textarea></label><label>Кількість сцен<select data-p="count"><option>7</option><option>5</option></select></label><div class="row"><button class="main" data-a="gen">Створити сценарій</button></div><small>Це шаблонний сценарист, а не ШІ: він розпізнає місце та дії. Якщо написати 3 і більше речень, кожне стане сценою.</small></div>
+<details class="card"><summary>Унікальний сценарій через безкоштовний ШІ-чат</summary><div class="row"><button data-a="ask">Копіювати запит</button></div><textarea id="json" rows="4" placeholder="Вставте сюди JSON-відповідь чату"></textarea><button data-a="apply">Застосувати</button></details></section>
+<section id="t3"><h2>Сцени</h2><div id="scenes"></div><button data-a="add">Додати сцену</button></section>
+<section id="t4"><h2>Промпти для відео</h2><small>Промпти англійською для зовнішніх відеогенераторів. Ця студія сама не запускає ШІ-модель.</small><div class="row"><button class="main" data-a="copyAll">Копіювати всі</button></div><div id="prompts"></div></section>
+<section id="t5"><h2>Озвучка</h2><div class="card"><pre id="voice"></pre><div class="row"><button data-a="copyVoice">Копіювати</button><button data-a="speak">Прослухати</button><button data-a="hush">Зупинити</button></div></div><div class="card"><label>Аудіо для відео (запис із диктофона або MP3)<input type="file" id="audio" accept="audio/*"></label><button data-a="noAudio">Прибрати аудіо</button><small>Голос браузера не записується у відео. Звук буде лише з доданого файлу, а сцени підлаштуються під його тривалість. Після перезавантаження файл треба додати знову.</small></div></section>
+<section id="t6"><h2>Субтитри</h2><div class="card"><pre id="subs"></pre><div class="row"><button data-a="copySubs">Копіювати</button><button data-a="srt">Завантажити SRT</button></div></div></section>
+<section id="t7"><h2>Експорт</h2><div class="card"><button class="main" data-a="rec">Записати відео</button><small>Записується 3D-анімація з прев’ю, у реальному часі. Не згортайте вкладку.</small><div id="result"></div></div><div class="row"><button data-a="srt">SRT</button><button data-a="voiceFile">Озвучка TXT</button><button data-a="promptFile">Промпти TXT</button><button data-a="csv">Монтажний лист</button><button data-a="backup">Проєкт JSON</button></div></section>
 </main>
+<aside><canvas id="out" width="720" height="1280"></canvas><div class="row"><button data-a="play">Переглянути</button><button data-a="halt">Стоп</button></div></aside>
+</div>
+<div id="toast" role="status"></div>
 <div id="err" role="alert" style="position:fixed;top:0;left:0;right:0;z-index:9;background:#c62838;padding:10px" hidden></div>
 <script>addEventListener('error',e=>{if(e.target.src?.includes('cdnjs'))return;const b=document.getElementById('err');b.hidden=false;b.textContent='Помилка: '+(e.message||'не завантажилася 3D-бібліотека, перевірте інтернет');},true);</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>')</script>
 <script>
 const $=id=>document.getElementById(id),T=THREE;
-const PLACES={island:['на острові','tropical island, turquoise sea, palms',0xefcf96,0x86d5ff],city:['у великому місті','stylized city street',0x777b88,0xa9c8ff],forest:['посеред густого лісу','dense pine forest',0x4d8a45,0xbfe8d0],space:['на чужій планеті','alien purple planet, starry sky',0x7a4a8f,0x0b0a24],field:['у незнайомому місці','green meadow with trees',0x78b84e,0x9edcff]};
-const ACT={walk:'walking toward the camera',wave:'waving hello',talk:'talking with hand gestures',jump:'jumping in alarm',sit:'sitting on the ground',point:'pointing at the viewer'};
-let scenes=[],audioBuf=null,start=0,playing=false,recorder=null;
-
-function generate(){
-  const text=$('plot').value.trim(),name=$('name').value.trim()||'Макс';
-  const place=/остр|пляж|мор/i.test(text)?'island':/міст/i.test(text)?'city':/ліс/i.test(text)?'forest':/косм|планет/i.test(text)?'space':'field';
-  const lines=text.split('\n').filter(x=>x.trim());
-  const S=(text,action,storm=false)=>({text,action,place,storm});
-  if(lines.length>2)scenes=lines.map((l,i)=>S(l.trim(),['wave','walk','talk','point'][i%4]));
-  else{
-    const sea=place==='island';
-    const all=[S(`Привіт! Я ${name}. Ви не повірите, як я тут опинився!`,'wave'),
-      S('Усе почалося зі звичайного ранку. Я нічого не підозрював.','walk'),
-      S(sea?'Я вирішив покататися на маленькому човні.':'Спочатку все йшло точно за планом.','talk'),
-      S(sea?'Раптом налетів шторм! Хвилі кидали човен, як іграшку.':'Але раптом сталося щось дуже дивне!','jump',true),
-      S(sea?'Я заплющив очі, а прокинувся вже на теплому піску.':`Мить, і я вже ${PLACES[place][0]}.`,'sit'),
-      S(sea?'Тепер досліджую острів. Тут пальми, кокоси й жодного вайфаю!':'Тепер я шукаю дорогу додому.','walk'),
-      S('Як думаєте, чи виберуся я звідси? Пишіть у коментарях!','point')];
-    scenes=$('count').value==='5'?[0,2,3,4,6].map(i=>all[i]):all;
-  }
-  show();
-}
-function timeline(){
-  const d=scenes.map(s=>Math.max(3,s.text.split(/\s+/).length*.45+.8));
-  const k=audioBuf?audioBuf.duration/d.reduce((a,b)=>a+b,0):1;
-  let t=0;return scenes.map((s,i)=>({...s,i,start:t,end:t+=d[i]*k}));
-}
-function cues(){return timeline().flatMap(s=>{const w=s.text.split(/\s+/),out=[],step=(s.end-s.start)/w.length;
-  for(let i=0;i<w.length;i+=4)out.push({a:s.start+i*step,b:s.start+Math.min(i+4,w.length)*step,text:w.slice(i,i+4).join(' ')});return out;});}
-const prompt=s=>`Vertical 9:16, cinematic 3D cartoon. SAME CHARACTER in every scene: glossy black stickman, round head, white oval eyes, thin limbs, ${$('color').value} scarf. Setting: ${PLACES[s.place][1]}${s.storm?', dramatic storm':''}. Action: ${ACT[s.action]}. Smooth camera, warm light, no text.`;
-const clock=t=>new Date(t*1000).toISOString().slice(11,23).replace('.',',');
-function show(){
-  $('list').innerHTML=timeline().map(s=>`<div class="sc"><b>Сцена ${s.i+1}</b> <small>${s.start.toFixed(1)}–${s.end.toFixed(1)} с, ${s.action}, ${s.place}, різкий перехід</small><textarea rows="2" data-i="${s.i}"></textarea><details><summary>Промпт</summary><small></small></details></div>`).join('');
-  timeline().forEach((s,i)=>{const c=$('list').children[i];c.querySelector('textarea').value=s.text;c.querySelector('details small').textContent=prompt(s);});
-}
-$('list').onchange=e=>{const i=e.target.dataset.i;if(i!=null){scenes[i].text=e.target.value.trim()||'…';show();}};
-
+// назва, опис для промпту, земля, небо
+const PLACES={island:['Тропічний острів','tropical island beach, turquoise ocean, palm trees',0xefcf96,0x86d5ff],sea:['Човен у морі','small wooden boat on ocean waves',0x1b6f8f,0x86b8e0],city:['Місто','stylized city street with tall buildings',0x777b88,0xa9c8ff],forest:['Ліс','dense pine forest',0x4d8a45,0xbfe8d0],space:['Інша планета','alien purple planet with rocks and stars',0x8a5a9f,0x3b2a6e],snow:['Зима','snowy pine forest',0xf2f6ff,0xb8cbe0],field:['Луг','green meadow with trees',0x78b84e,0x9edcff]};
+const ACT={walk:['Іде','walks forward calmly'],run:['Біжить','runs fast, leaning forward'],wake:['Прокидається','lies on its back, slowly wakes up and stands'],look:['Озирається','turns left and right, looking around'],think:['Думає','holds a hand near its chin, thinking'],talk:['Розповідає','gestures with both hands'],wave:['Махає','waves one hand'],point:['Показує','points at the viewer'],jump:['Стрибає','jumps in alarm'],sit:['Сидить','sits on the ground']};
+// назва, опис, кут, відстань, висота, точка погляду
+const CAMS={med:['Середній план','medium shot, slow push-in',0,5.5,1.8,1.2],wide:['Загальний план','wide establishing shot',.25,8.5,3,1.2],close:['Крупний план','close-up of head and shoulders',-.2,3.4,2.2,1.95],side:['Збоку','side tracking shot',1.1,6,1.7,1.2],low:['Знизу','low angle hero shot',-.6,5.5,.6,1.4]};
+// назва, опис, заповнювальне, сонце, колір сонця, небо
+const LIGHTS={day:['День','bright warm daylight',.8,.7,0xffdca8],sunset:['Захід сонця','golden sunset, long shadows',.55,.9,0xff8a3d,0xffa062],night:['Ніч','soft blue moonlight, night sky',.45,.4,0x8fb0ff,0x2a3a72],storm:['Буря','dark stormy sky, dramatic light',.55,.3,0xbfd0ff,0x46557a]};
 // 3D
 const R=new T.WebGLRenderer({antialias:true});R.setSize(720,1280,false);R.shadowMap.enabled=true;
 const world=new T.Scene(),cam=new T.PerspectiveCamera(55,9/16,.1,300);
-world.add(new T.HemisphereLight(0xffffff,0x886644,.8));
+const hemi=new T.HemisphereLight(0xffffff,0x886644,.8);world.add(hemi);
 const sun=new T.DirectionalLight(0xffdca8,.7);sun.position.set(5,10,6);sun.castShadow=true;world.add(sun);
 const mat=c=>new T.MeshLambertMaterial({color:c});
 function add(par,geo,m,x=0,y=0,z=0){const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;par.add(o);return o;}
 const joint=(par,x,y)=>{const g=new T.Group();g.position.set(x,y,0);par.add(g);return g;};
 const groundM=mat(0),ground=add(world,new T.PlaneGeometry(400,400),groundM);ground.rotation.x=-Math.PI/2;ground.castShadow=false;ground.receiveShadow=true;
-const ink=new T.MeshStandardMaterial({color:0x08080a,roughness:.4}),white=mat(0xffffff),scarfM=mat(0xff4d5e);
+const ink=new T.MeshStandardMaterial({color:0x040405,roughness:.25,metalness:.2}),scarfM=mat(0xff4d5e),white=mat(0xffffff);
 const ball=(p,r,y,m=ink)=>add(p,new T.SphereGeometry(r,20,16),m,0,y);
 const bone=(p,len,r)=>{add(p,new T.CylinderGeometry(r,r,len,12),ink,0,-len/2);ball(p,r,0);ball(p,r,-len);};
 const man=joint(world,0,1.15);
-bone(joint(man,0,.72),.72,.085);
+bone(joint(man,0,.72),.72,.07);
 const head=joint(man,0,1.08);ball(head,.3,0);
-const eyes=[-.1,.1].map(x=>{const e=add(head,new T.SphereGeometry(.05,10,8),white,x,.05,.27);e.scale.y=1.5;return e;});
-const mouth=add(head,new T.SphereGeometry(.06,10,8),white,0,-.11,.27);
-add(man,new T.TorusGeometry(.13,.06,10,24),scarfM,0,.74).rotation.x=Math.PI/2;
-add(man,new T.BoxGeometry(.12,.42,.05),scarfM,.12,.54,.13);
-const legs=[-.1,.1].map(x=>{const h=joint(man,x,0);bone(h,.55,.075);const k=joint(h,0,-.55);bone(k,.55,.07);return[h,k];});
-const arms=[-1,1].map(s=>{const a=joint(man,s*.1,.64);bone(a,.43,.058);const e=joint(a,0,-.43);bone(e,.4,.052);return[a,e,s];});
+const scarf=joint(man,0,0);
+add(scarf,new T.TorusGeometry(.11,.055,10,24),scarfM,0,.74).rotation.x=Math.PI/2;
+add(scarf,new T.BoxGeometry(.11,.4,.05),scarfM,.11,.54,.12);
+const legs=[-.1,.1].map(x=>{const h=joint(man,x,0);bone(h,.55,.055);const k=joint(h,0,-.55);bone(k,.55,.05);return[h,k];});
+const arms=[-1,1].map(s=>{const a=joint(man,s*.1,.64);bone(a,.43,.042);const e=joint(a,0,-.43);bone(e,.4,.038);return[a,e,s];});
 const boat=add(world,new T.CylinderGeometry(1.1,.7,.55,6),mat(0x8b4a22),0,.2);boat.scale.z=1.8;
 
 const sets={};
-for(const key in PLACES){
+for(const key in PLACES){if(key==='sea'){sets[key]=new T.Group();continue;}
   const g=new T.Group();world.add(g);sets[key]=g;
   for(let i=0;i<28;i++){
     const o=joint(g,(i%2?1:-1)*(5+(i*7%11)*.6),0);o.userData.z=(i*37%60)-40;
@@ -135,86 +101,144 @@ for(const key in PLACES){
 }
 
 const cv=$('out'),ctx=cv.getContext('2d');
-const CAMS=[[0,5,1.8],[.7,6.5,2.2],[-.7,6,1.5],[.2,8,3],[-.3,4.5,1.7]];
-function draw(t){
-  const list=timeline(),s=list.find(x=>t<x.end)||list[list.length-1];if(!s)return;
-  const l=t-s.start,a=s.action,sea=s.storm&&s.place==='island',w=t*4.2,walking=a==='walk';
-  world.background=new T.Color(s.storm?0x34425e:PLACES[s.place][3]);
-  groundM.color.setHex(sea?0x1b6f8f:PLACES[s.place][2]);
-  for(const k in sets)sets[k].visible=k===s.place&&!sea;
-  sets[s.place].children.forEach(o=>{if(o.userData.z!==undefined){const z=o.userData.z-(walking?l*1.4:0);o.position.z=((z+40)%60+60)%60-40;}});
-  boat.visible=sea;boat.rotation.z=Math.sin(t*3)*.2;scarfM.color.set($('color').value);
-  man.position.y=1.15;man.rotation.z=sea?boat.rotation.z:0;
-  legs.forEach(([h,k],i)=>{const q=w+i*Math.PI;h.rotation.x=walking?-.5*Math.sin(q):0;k.rotation.x=walking?Math.max(0,Math.cos(q)):0;});
-  arms.forEach(([u,e,side],i)=>{u.rotation.set(walking?.45*Math.sin(w+i*Math.PI):0,0,side*.22);e.rotation.set(-.2,0,0);});
-  if(a==='talk')arms.forEach(([u,e],i)=>{u.rotation.x=-.5;e.rotation.x=-1+Math.sin(t*5+i*2)*.4;});
-  if(a==='wave')arms[1][0].rotation.z=2.4+Math.sin(t*9)*.35;
-  if(a==='point'){arms[1][0].rotation.x=-1.45;arms[1][1].rotation.x=0;}
-  if(a==='jump'){man.position.y+=Math.abs(Math.sin(t*5))*.6;arms.forEach(([u,,side])=>u.rotation.z=side*2.4);}
-  if(a==='sit'){man.position.y=.12;legs.forEach(([h])=>h.rotation.x=-1.52);}
-  mouth.scale.y=.3+Math.abs(Math.sin(t*11))*.8;
-  head.rotation.z=Math.sin(t*2)*.08;eyes.forEach(e=>e.scale.y=t%3<.12?.2:1.5);
-  const [ang,r,h]=CAMS[s.i%5],c=ang+l*.04;
-  cam.position.set(Math.sin(c)*(r-l*.1),h,Math.cos(c)*(r-l*.1));cam.lookAt(0,1.2,0);
-  R.render(world,cam);ctx.drawImage(R.domElement,0,0,720,1280);
-  const cue=cues().find(q=>t>=q.a&&t<q.b);
-  if(cue){ctx.font='900 48px system-ui,sans-serif';ctx.textAlign='center';ctx.lineWidth=10;ctx.lineJoin='round';
-    const lines=[''];cue.text.split(' ').forEach(word=>{const n=(lines.at(-1)+' '+word).trim();if(ctx.measureText(n).width>620&&lines.at(-1))lines.push(word);else lines[lines.length-1]=n;});
-    lines.forEach((x,i)=>{ctx.strokeStyle='#000';ctx.strokeText(x,360,940+i*60);ctx.fillStyle='#ffe04a';ctx.fillText(x,360,940+i*60);});}
+const KEY='stickman-studio-v2',TABS=['Мої проєкти','Персонажі','Сценарій','Сцени','Промпти для відео','Озвучка','Субтитри','Експорт'];
+let db={projects:[],current:null},P,audioBuf=null,audioCtx,source,recorder,playing=false,raf,toastId;
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v?.projects)db=v;}catch{}
+const say=m=>{$('toast').textContent=m;clearTimeout(toastId);toastId=setTimeout(()=>$('toast').textContent='',4000);};
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));$('saved').textContent='Збережено';}catch{$('saved').textContent='Не вдалося зберегти';}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const blank=()=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),title:'Новий мультфільм',plot:'',hero:'Макс',scarf:false,color:'#ff4d5e',count:'7',scenes:[]});
+const auto=t=>Math.min(15,Math.max(3,Math.round(t.split(/\s+/).length*.45+1)));
+const scene=(text,action='talk',place='field',cam='med',light='day',dur)=>({text,action,place,cam,light,dur:dur>0?Math.min(dur,30):auto(text)});
+// пошук лише з початку слова, щоб «гострий» не ставав островом
+const rx=s=>new RegExp('(?<!\\p{L})(?:'+s+')','iu');
+const PR=[['sea',rx('човн|човен|кораб|пліт|плив|хвил')],['island',rx('остр[іо]в|пляж|океан|мор[еяюі]|пальм')],['space',rx('космос|космі|планет|марс|ракет')],['city',rx('міст[оауі](?!к)|вулиц|мегаполіс')],['forest',rx('ліс(?!т)|джунгл|гущав')],['snow',rx('сніг|сніж|зим|мороз|крижан|антаркт')],['field',rx('луг|поле|полі(?!ц)|парк')]];
+const AR=[['wake',rx('прокид|прокин|отям|опритомн')],['run',rx('біжи|біга|побіг|тіка|втік|мчи')],['jump',rx('стриб|шторм|зляка|раптом|вибух')],['sit',rx('сіда|сиди|сів|присів|відпочи')],['think',rx('дума|намага|зрозум|згаду|гада')],['look',rx('озира|огляда|шука|диви|бачи|знаход|поміча')],['wave',rx('маха|віта|привіт|проща')],['point',rx('показ|підпис|коментар')],['walk',rx('іде|йде|йшов|ішов|гуля|кроку|мандру|досліджу|пішов|вируша')],['talk',rx('розпов|каже|говор|поясню')]];
+const find=(list,t)=>{let best,pos=1e9;for(const[k,r]of list){const m=t.match(r);if(m&&m.index<pos){pos=m.index;best=k;}}return best;};
+function generate(){
+  const plot=P.plot.trim();if(!plot)return say('Спершу напишіть ідею сюжету.'),false;
+  const parts=plot.split(/(?<=[.!?…])\s+|\n+/).filter(x=>x.trim());
+  let place=find(PR,plot)||'field';
+  if(parts.length>2){P.scenes=parts.map((t,i)=>{place=find(PR,t)||place;return scene(t.trim(),find(AR,t)||['talk','walk','look'][i%3],place,['med','wide','close','side'][i%4]);});return true;}
+  const n=P.hero.trim()||'Макс',woke=find(AR,plot)==='wake';
+  const V={island:['лише пісок, пальми й океан','учора я сів у маленький човен і поплив за горизонт.'],sea:['тільки хвилі','я поплив за горизонт на старому човні.'],city:['незнайомі вулиці й високі будинки','я заснув в автобусі й проїхав свою зупинку.'],forest:['самі дерева','я пішов за дивним світлом між деревами.'],space:['фіолетовий пил і зорі','я натиснув червону кнопку в старій ракеті.'],snow:['лише сніг і ялинки','я покотився з гори на санчатах.'],field:['тільки трава й дерева','я погнався за повітряним змієм і заблукав.']}[place];
+  const back=place==='island'?'sea':place;
+  const all=[woke?scene('Ой… Де це я? Щойно прокинувся і нічого не впізнаю.','wake',place,'med'):scene(`Привіт! Я ${n}. Зараз розповім, що зі мною сталося.`,'wave',place),
+    scene(`Навколо ${V[0]}. І жодної знайомої душі.`,'look',place,'wide'),
+    scene('Треба подумати. Як я взагалі сюди потрапив?','think',place,'close'),
+    scene('Пригадую: '+V[1],'talk',back),
+    scene('Раптом усе закрутилося, а далі повна темрява!','jump',back,'low','storm'),
+    scene(`${n} не здається. Піду пошукаю підказки.`,'walk',place,'side','sunset'),
+    scene('Як думаєте, як мені звідси вибратися? Пишіть у коментарях!','point',place,'med','sunset')];
+  P.scenes=P.count==='5'?[0,1,2,5,6].map(i=>all[i]):all;return true;
 }
-
-let audioCtx,source;
-function stop(){playing=false;if(source){source.onended=null;try{source.stop()}catch{}source=null;}if(recorder&&recorder.state!=='inactive')recorder.stop();recorder=null;}
+const promptOf=(s,i)=>`Scene ${i+1}. Vertical 9:16, cinematic 3D cartoon.
+Character: smooth glossy black 3D stickman, perfectly round solid black head with no eyes and no mouth, thin black arms and legs, minimalist, ${P.scarf?`wearing a ${P.color} scarf`:'no clothes or accessories'}. Identical design in every scene.
+Movement: ${ACT[s.action][1]}.
+Background: ${PLACES[s.place][1]}.
+Camera: ${CAMS[s.cam][1]}.
+Lighting: ${LIGHTS[s.light][1]}.
+Duration: ${s.dur} seconds. No text, no watermark.`;
+function timeline(){const k=audioBuf?audioBuf.duration/P.scenes.reduce((a,s)=>a+s.dur,0):1;let t=0;return P.scenes.map((s,i)=>({...s,i,start:t,end:t+=s.dur*k}));}
+function cues(){return timeline().flatMap(s=>{const w=s.text.trim().split(/\s+/),step=(s.end-s.start)/w.length,out=[];for(let i=0;i<w.length;i+=4)out.push({a:s.start+i*step,b:s.start+Math.min(i+4,w.length)*step,text:w.slice(i,i+4).join(' ')});return out;});}
+const stamp=t=>new Date(Math.round(t*1000)).toISOString().slice(11,23).replace('.',',');
+const srt=()=>cues().map((q,i)=>`${i+1}\n${stamp(q.a)} --> ${stamp(q.b)}\n${q.text}\n`).join('\n');
+const voiceText=()=>P.scenes.map(s=>s.text).join('\n\n');
+const allPrompts=()=>P.scenes.map(promptOf).join('\n\n');
+const opts=(d,v)=>Object.entries(d).map(([k,x])=>`<option value="${k}"${k===v?' selected':''}>${x[0]}</option>`).join('');
+function render(){
+  $('projects').innerHTML=db.projects.map((p,i)=>`<div class="card"><b>${esc(p.title)}</b>${p===P?' (відкритий)':''}<small>Сцен: ${p.scenes.length}</small><div class="row"><button data-a="pick" data-i="${i}">Відкрити</button><button data-a="drop" data-i="${i}">Видалити</button></div></div>`).join('');
+  $('scenes').innerHTML=P.scenes.map((s,i)=>`<div class="card"><b>Сцена ${i+1}</b><label>Текст озвучки<textarea rows="3" data-s="text" data-i="${i}">${esc(s.text)}</textarea></label><div class="grid">${[['Рух','action',ACT],['Фон','place',PLACES],['Камера','cam',CAMS],['Світло','light',LIGHTS]].map(([n,k,d])=>`<label>${n}<select data-s="${k}" data-i="${i}">${opts(d,s[k])}</select></label>`).join('')}<label>Тривалість, с<input type="number" min="1" max="30" data-s="dur" data-i="${i}" value="${s.dur}"></label></div><div class="row"><button data-a="see" data-i="${i}">Кадр</button><button data-a="up" data-i="${i}">Вгору</button><button data-a="cut" data-i="${i}">Видалити</button></div></div>`).join('');
+  $('prompts').innerHTML=P.scenes.map((s,i)=>`<div class="card"><pre>${esc(promptOf(s,i))}</pre><button data-a="copyOne" data-i="${i}">Копіювати</button></div>`).join('');
+  $('voice').textContent=voiceText();$('subs').textContent=srt();
+}
+function tab(n){document.querySelectorAll('section,nav button').forEach(e=>e.classList.toggle('on',e.id==='t'+n||e.dataset.i==n&&e.dataset.a==='tab'));render();}
+function load(p){halt();P=p;db.current=p.id;audioBuf=null;$('audio').value='';$('result').innerHTML='';document.querySelectorAll('[data-p]').forEach(e=>e.type==='checkbox'?e.checked=p[e.dataset.p]:e.value=p[e.dataset.p]);persist();render();still();}
+const changed=()=>{persist();render();still();};
+function draw(t){
+  const list=timeline(),s=list.find(x=>t<x.end)||list.at(-1);if(!s){ctx.clearRect(0,0,720,1280);return;}
+  const l=t-s.start,a=s.action,sea=s.place==='sea',L=LIGHTS[s.light],run=a==='run',walk=run||a==='walk',w=l*(run?8:4.2);
+  world.background=new T.Color(L[5]??PLACES[s.place][3]);hemi.intensity=L[2];sun.intensity=L[3];sun.color.setHex(L[4]);
+  groundM.color.setHex(PLACES[s.place][2]);
+  for(const k in sets)sets[k].visible=k===s.place;
+  sets[s.place].children.forEach(o=>{if(o.userData.z!==undefined){const z=o.userData.z-(walk?l*(run?4:1.4):0);o.position.z=((z+40)%60+60)%60-40;}});
+  boat.visible=sea;boat.rotation.z=Math.sin(t*3)*.2;scarf.visible=P.scarf;scarfM.color.set(P.color);
+  man.position.set(0,1.15,0);man.rotation.set(run?.25:0,0,sea?boat.rotation.z:0);head.rotation.z=Math.sin(t*2)*.05;
+  legs.forEach(([h,k],i)=>{const q=w+i*Math.PI;h.rotation.x=walk?-(run?.9:.5)*Math.sin(q):0;k.rotation.x=walk?Math.max(0,Math.cos(q))*(run?1.6:1):0;});
+  arms.forEach(([u,e,side],i)=>{u.rotation.set(walk?(run?.9:.45)*Math.sin(w+i*Math.PI):0,0,side*.22);e.rotation.set(run?-1.2:-.2,0,0);if(a==='talk'){u.rotation.x=-.5;e.rotation.x=-1+Math.sin(t*5+i*2)*.4;}});
+  const[u,e]=arms[1];
+  if(a==='wave')u.rotation.z=2.4+Math.sin(t*9)*.35;
+  if(a==='point'){u.rotation.x=-1.45;e.rotation.x=0;}
+  if(a==='think'){u.rotation.set(-.8,0,-.1);e.rotation.x=-2.2;}
+  if(a==='look')man.rotation.y=Math.sin(l*1.6)*1.1;
+  if(a==='jump'){man.position.y+=Math.abs(Math.sin(l*5))*.6;arms.forEach(([u,,side])=>u.rotation.z=side*2.4);}
+  if(a==='sit'){man.position.y=.12;legs.forEach(([h])=>h.rotation.x=-1.52);}
+  if(a==='wake'){const k=Math.min(1,Math.max(0,(l-1)/1.5));man.position.y=.15+k;man.rotation.x=(k-1)*Math.PI/2;}
+  const C=CAMS[s.cam],c=C[2]+l*.03,r=C[3]*(1-l*.01);
+  cam.position.set(Math.sin(c)*r,C[4],Math.cos(c)*r);cam.lookAt(0,a==='wake'||a==='sit'?.6:C[5],0);
+  R.render(world,cam);ctx.drawImage(R.domElement,0,0,720,1280);
+  const cue=cues().find(q=>t>=q.a&&t<q.b);if(!cue)return;
+  ctx.font='900 48px system-ui,sans-serif';ctx.textAlign='center';ctx.lineWidth=10;ctx.lineJoin='round';ctx.strokeStyle='#000';ctx.fillStyle='#ffe04a';
+  const lines=[''];cue.text.split(' ').forEach(word=>{const n=(lines.at(-1)+' '+word).trim();if(ctx.measureText(n).width>620&&lines.at(-1))lines.push(word);else lines[lines.length-1]=n;});
+  lines.forEach((x,i)=>{ctx.strokeText(x,360,960+i*60);ctx.fillText(x,360,960+i*60);});
+}
+const still=(i=0)=>{const s=timeline()[i];draw(s?s.start+.5:0);};
+function halt(){playing=false;cancelAnimationFrame(raf);if(source){try{source.stop();}catch{}source=null;}if(recorder&&recorder.state!=='inactive')recorder.stop();recorder=null;}
 function play(record){
-  stop();if(!scenes.length)return;
-  let stream,type;
-  if(record){
-    if(!window.MediaRecorder||!cv.captureStream){$('status').textContent='Цей браузер не вміє записувати відео. Відкрийте сайт у Chrome.';return;}
-    stream=cv.captureStream(30);
-  }
+  halt();if(!P.scenes.length)return say('Спершу створіть сценарій.');
+  let stream;
+  if(record){if(!window.MediaRecorder||!cv.captureStream)return say('Цей браузер не вміє записувати відео.');stream=cv.captureStream(30);}
   if(audioBuf){audioCtx.resume();source=audioCtx.createBufferSource();source.buffer=audioBuf;source.connect(audioCtx.destination);
     if(record){const d=audioCtx.createMediaStreamDestination();source.connect(d);stream.addTrack(d.stream.getAudioTracks()[0]);}}
+  draw(0);
   if(record){
-    type=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
-    const chunks=[],rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:6e6});
+    const mimeType=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm'].find(x=>MediaRecorder.isTypeSupported(x)),chunks=[],rec=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:6e6});
     rec.ondataavailable=e=>chunks.push(e.data);
-    rec.onstop=()=>{const blob=new Blob(chunks,{type:rec.mimeType}),url=URL.createObjectURL(blob),ext=rec.mimeType.includes('mp4')?'mp4':'webm';
-      $('result').innerHTML=`<video controls playsinline src="${url}"></video><a class="dl main" download="stickman.${ext}" href="${url}">Завантажити ${ext.toUpperCase()}</a>`;
-      $('status').textContent='Запис завершено. Перевірте ролик перед публікацією.';};
-    rec.start();recorder=rec;$('status').textContent='Йде запис. Не згортайте вкладку.';
+    rec.onstop=()=>{if(rec.broken)return say('Запис перервано: вкладку згорнули. Запишіть знову.');const url=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType})),ext=rec.mimeType.includes('mp4')?'mp4':'webm';
+      $('result').innerHTML=`<video controls playsinline src="${url}"></video><p><a style="color:var(--acc)" download="stickman.${ext}" href="${url}">Завантажити ${ext.toUpperCase()}</a></p>`;say('Відео записано.');};
+    rec.start();recorder=rec;say('Йде запис…');
   }
-  source?.start();start=performance.now();playing=true;
+  source?.start();playing=true;const t0=performance.now(),end=timeline().at(-1).end;
+  const step=()=>{if(!playing)return;const t=(performance.now()-t0)/1000;if(t>=end)return halt();draw(t);raf=requestAnimationFrame(step);};step();
 }
-function loop(){
-  if(playing){const t=(performance.now()-start)/1000,end=timeline().at(-1).end;
-    if(t>=end)stop();else draw(t);}
-  else draw(.5);
-  requestAnimationFrame(loop);
+async function copy(text){
+  try{await navigator.clipboard.writeText(text);}catch{const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok)return say('Не вдалося скопіювати.');}
+  say('Скопійовано.');
 }
-
-function save(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();}
-const FILES={
-  srt:()=>save('subtitles.srt',cues().map((q,i)=>`${i+1}\n${clock(q.a)} --> ${clock(q.b)}\n${q.text}\n`).join('\n')),
-  voice:()=>save('voiceover.txt',scenes.map(s=>s.text).join('\n\n')),
-  prompts:()=>save('prompts.txt',scenes.map((s,i)=>`Сцена ${i+1}\n${prompt(s)}`).join('\n\n')),
-  csv:()=>save('montage.csv','\ufeffсцена;початок;кінець;дія;локація;перехід;текст\n'+timeline().map(s=>[s.i+1,s.start.toFixed(2),s.end.toFixed(2),s.action,s.place,'cut',`"${s.text.replace(/"/g,'""')}"`].join(';')).join('\n')),
-  json:()=>save('project.json',JSON.stringify({scarf:$('color').value,scenes:timeline()},null,2))
+function save(name,data){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}
+const A={
+  tab,create(){const p=blank();db.projects.unshift(p);load(p);tab(2);},
+  pick(i){load(db.projects[i]);tab(2);},
+  drop(i){if(!confirm('Видалити проєкт?'))return;const[p]=db.projects.splice(i,1);if(!db.projects.length)db.projects.push(blank());p===P?load(db.projects[0]):changed();},
+  gen(){if(P.scenes.length&&!confirm('Замінити поточні сцени новими?'))return;halt();if(generate()){changed();tab(3);}},
+  add(){P.scenes.push(scene('Нова репліка.'));changed();},
+  cut(i){P.scenes.splice(i,1);changed();},
+  up(i){if(i){P.scenes.splice(i-1,0,...P.scenes.splice(i,1));changed();}},
+  see(i){halt();still(i);$('out').scrollIntoView({behavior:'smooth',block:'center'});},
+  copyOne:i=>copy(promptOf(P.scenes[i],i)),copyAll:()=>copy(allPrompts()),copyVoice:()=>copy(voiceText()),copySubs:()=>copy(srt()),
+  ask:()=>copy(`Напиши сценарій вертикального мультфільму українською про стікмена на ім’я ${P.hero}. Ідея: ${P.plot}. Поверни лише JSON-масив із ${P.count} сцен: [{"text":"репліка до 14 слів","action":"${Object.keys(ACT).join('|')}","place":"${Object.keys(PLACES).join('|')}","camera":"${Object.keys(CAMS).join('|')}","light":"${Object.keys(LIGHTS).join('|')}","duration":5}]`),
+  apply(){try{const v=$('json').value,d=JSON.parse(v.slice(v.indexOf('['),v.lastIndexOf(']')+1)),ok=(o,k,f)=>Object.hasOwn(o,k)?k:f;if(!d.length)throw 0;
+    P.scenes=d.map(s=>scene(String(s.text||'…'),ok(ACT,s.action,'talk'),ok(PLACES,s.place,'field'),ok(CAMS,s.camera,'med'),ok(LIGHTS,s.light,'day'),+s.duration));halt();changed();tab(3);}catch{say('Не вдалося прочитати JSON. Вставте всю відповідь чату.');}},
+  speak(){const sy=window.speechSynthesis,voice=sy?.getVoices().find(v=>/^uk/i.test(v.lang));if(!voice)return say('На пристрої не знайдено українського голосу.');sy.cancel();P.scenes.forEach(s=>{const u=new SpeechSynthesisUtterance(s.text);u.voice=voice;u.lang=voice.lang;sy.speak(u);});},
+  hush:()=>window.speechSynthesis?.cancel(),
+  noAudio(){halt();audioBuf=null;$('audio').value='';changed();say('Аудіо прибрано.');},
+  play:()=>play(false),rec:()=>play(true),halt,
+  srt:()=>save('subtitles.srt',srt()),voiceFile:()=>save('voiceover.txt',voiceText()),promptFile:()=>save('prompts.txt',allPrompts()),
+  csv:()=>save('montage.csv','\ufeffсцена;початок;кінець;рух;фон;камера;світло;текст\n'+timeline().map(s=>[s.i+1,s.start.toFixed(2),s.end.toFixed(2),ACT[s.action][0],PLACES[s.place][0],CAMS[s.cam][0],LIGHTS[s.light][0],`"${s.text.replace(/"/g,'""')}"`].join(';')).join('\n')),
+  backup:()=>save('project.json',JSON.stringify(P,null,2))
 };
-document.querySelectorAll('[data-f]').forEach(b=>b.onclick=FILES[b.dataset.f]);
-$('gen').onclick=()=>{stop();generate();};
-$('play').onclick=()=>play(false);$('rec').onclick=()=>play(true);
-$('ask').onclick=()=>{const q=`Напиши сценарій вертикального мультфільму українською на 30–40 секунд про стікмена на ім’я ${$('name').value}. Сюжет: ${$('plot').value}. Поверни лише JSON-масив із 5–7 сцен: [{"text":"репліка до 14 слів","action":"walk|wave|talk|jump|sit|point","place":"island|city|forest|space|field","storm":false}]`;
-  navigator.clipboard.writeText(q).then(()=>$('status').textContent='Запит скопійовано.',()=>{$('json').value=q;$('status').textContent='Скопіюйте запит із поля вручну.';});};
-$('apply').onclick=()=>{try{const v=$('json').value,data=JSON.parse(v.slice(v.indexOf('['),v.lastIndexOf(']')+1));
-  if(!data.length)throw 0;stop();scenes=data.map(s=>({text:String(s.text||'…'),action:Object.hasOwn(ACT,s.action)?s.action:'talk',place:Object.hasOwn(PLACES,s.place)?s.place:'field',storm:!!s.storm}));show();$('status').textContent='Сценарій застосовано.';
-}catch{$('status').textContent='Не вдалося прочитати JSON. Вставте всю відповідь чату з квадратними дужками.';}};
-$('speak').onclick=()=>{speechSynthesis.cancel();const voice=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith('uk'));
-  if(!voice){$('status').textContent='Українського голосу не знайдено. Додайте його в налаштуваннях мовлення пристрою та перезапустіть браузер.';return;}
-  scenes.forEach(s=>{const u=new SpeechSynthesisUtterance(s.text);u.voice=voice;u.lang=voice.lang;speechSynthesis.speak(u);});};
-$('audio').onchange=async e=>{const f=e.target.files[0];if(!f)return;stop();
-  try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioBuf=await audioCtx.decodeAudioData(await f.arrayBuffer());show();$('status').textContent=`Аудіо додано: ${audioBuf.duration.toFixed(1)} с.`;}
-  catch{$('status').textContent='Цей аудіофайл не читається. Спробуйте MP3.';}};
-generate();loop();
+document.querySelector('nav').innerHTML=TABS.map((t,i)=>`<button data-a="tab" data-i="${i}">${t}</button>`).join('');
+document.body.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](+b.dataset.i||0);});
+document.body.addEventListener('input',e=>{const el=e.target,{p,s,i}=el.dataset;
+  if(p)P[p]=el.type==='checkbox'?el.checked:el.value;
+  else if(s){const x=P.scenes[i];if(s==='dur')x.dur=Math.min(30,Math.max(1,+el.value||1));else x[s]=el.value;if(s==='text'){x.dur=auto(el.value);el.closest('.card').querySelector('[type=number]').value=x.dur;}}
+  else return;
+  persist();if(!playing)still(+i||0);});
+$('audio').onchange=async e=>{const f=e.target.files[0];if(!f)return;halt();try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();audioBuf=await audioCtx.decodeAudioData(await f.arrayBuffer());render();say(`Аудіо додано: ${audioBuf.duration.toFixed(1)} с.`);}catch{audioBuf=null;say('Цей файл не читається. Спробуйте MP3.');}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){if(recorder)recorder.broken=true;halt();}});
+window.speechSynthesis?.getVoices();
+if(!db.projects.length){P=blank();P.plot='Стікмен прокидається на тропічному острові й намагається зрозуміти, як туди потрапив';generate();db.projects=[P];db.current=P.id;}
+load(db.projects.find(p=>p.id===db.current)||db.projects[0]);tab(2);
 </script>
 </body>
 </html>
